@@ -1,9 +1,12 @@
 import os
 import logging
+import json
+import time
+from datetime import datetime, timezone
 
 import httpx
 
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel, EmailStr
 
 
@@ -24,6 +27,10 @@ TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 TELEGRAM_CHAT_GREEN = os.getenv("TELEGRAM_CHAT_GREEN")
 TELEGRAM_CHAT_BLUE = os.getenv("TELEGRAM_CHAT_BLUE")
 TELEGRAM_CHAT_PINK = os.getenv("TELEGRAM_CHAT_PINK")
+TELEGRAM_MONITOR_CHAT_ID = os.getenv(
+    "TELEGRAM_MONITOR_CHAT_ID",
+    "-4997489718",
+)
 
 
 # ==========================================================
@@ -80,6 +87,126 @@ app = FastAPI(
     title="Lead Telegram Webhook",
     version="1.0.0"
 )
+
+
+# ==========================================================
+# REQUEST MONITORING
+# ==========================================================
+
+SENSITIVE_HEADERS = {
+    "authorization",
+    "cookie",
+    "proxy-authorization",
+    "set-cookie",
+    "x-api-key",
+    "x-auth-token",
+}
+
+
+def _request_body_for_log(body: bytes) -> str:
+    if not body:
+        return "<empty>"
+
+    text = body.decode("utf-8", errors="replace")
+    try:
+        return json.dumps(
+            json.loads(text),
+            ensure_ascii=False,
+            indent=2,
+        )
+    except (json.JSONDecodeError, TypeError):
+        return text
+
+
+def _split_telegram_message(text: str, limit: int = 4000) -> list[str]:
+    return [text[index:index + limit] for index in range(0, len(text), limit)]
+
+
+async def _send_monitor_message(message: str) -> None:
+    telegram_url = (
+        f"https://api.telegram.org/bot"
+        f"{TELEGRAM_BOT_TOKEN}/sendMessage"
+    )
+
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            chunks = _split_telegram_message(message)
+            for index, chunk in enumerate(chunks, start=1):
+                prefix = (
+                    f"[part {index}/{len(chunks)}]\n"
+                    if len(chunks) > 1
+                    else ""
+                )
+                response = await client.post(
+                    telegram_url,
+                    data={
+                        "chat_id": TELEGRAM_MONITOR_CHAT_ID,
+                        "text": prefix + chunk,
+                    },
+                )
+                response.raise_for_status()
+
+                telegram_response = response.json()
+                if telegram_response.get("ok") is not True:
+                    raise RuntimeError(str(telegram_response))
+    except (httpx.HTTPError, ValueError, RuntimeError) as exc:
+        logger.error("Failed to send request log to Telegram: %s", exc)
+
+
+@app.middleware("http")
+async def monitor_webhook_requests(request: Request, call_next):
+    if request.url.path != "/webhook":
+        return await call_next(request)
+
+    started_at = time.perf_counter()
+    body = await request.body()
+
+    # Restore the body so FastAPI can still validate and parse it.
+    body_delivered = False
+
+    async def receive():
+        nonlocal body_delivered
+        if body_delivered:
+            return {"type": "http.request", "body": b"", "more_body": False}
+        body_delivered = True
+        return {"type": "http.request", "body": body, "more_body": False}
+
+    request._receive = receive
+    status_code = 500
+    error = None
+
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        return response
+    except Exception as exc:
+        error = f"{type(exc).__name__}: {exc}"
+        raise
+    finally:
+        elapsed_ms = (time.perf_counter() - started_at) * 1000
+        client_address = (
+            f"{request.client.host}:{request.client.port}"
+            if request.client
+            else "unknown"
+        )
+        headers = "\n".join(
+            f"{name}: {'<redacted>' if name.lower() in SENSITIVE_HEADERS else value}"
+            for name, value in request.headers.items()
+        ) or "<empty>"
+
+        report = (
+            "Incoming /webhook request\n"
+            f"Time (UTC): {datetime.now(timezone.utc).isoformat()}\n"
+            f"Method: {request.method}\n"
+            f"URL: {request.url}\n"
+            f"Client: {client_address}\n"
+            f"Status: {status_code}\n"
+            f"Duration: {elapsed_ms:.2f} ms\n"
+            f"Error: {error or '<none>'}\n\n"
+            f"Headers:\n{headers}\n\n"
+            f"Body:\n{_request_body_for_log(body)}"
+        )
+        await _send_monitor_message(report)
 
 
 # ==========================================================

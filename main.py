@@ -218,6 +218,8 @@ class Lead(BaseModel):
     subid: str
     buyer: str
     team: str
+    teamleader: str
+    buyertag: str
 
 
 # ==========================================================
@@ -289,6 +291,8 @@ async def webhook(
         f"🔗 <b>SubID:</b> {lead.subid}\n"
         f"👤 <b>Buyer:</b> {lead.buyer}\n"
         f"👥 <b>Team:</b> {team}"
+        f"👥 <b>teamleader:</b> {lead.teamleader}"
+        f"👥 <b>buyertag:</b> {lead.buyertag}"
     )
 
     # ------------------------------------------------------

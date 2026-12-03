@@ -294,8 +294,8 @@ async def webhook(
         f"🔗 <b>SubID:</b> {lead.subid}\n"
         f"👤 <b>Buyer:</b> {lead.buyer}\n"
         f"👥 <b>Team:</b> {team}\n"
-        f"👥 <b>teamleader:</b> {lead.teamleader}\n"
-        f"👥 <b>buyertag:</b> {lead.buyertag}"
+        f"🦁 <b>teamleader:</b> {lead.teamleader}\n"
+        f"🎁 <b>buyertag:</b> {lead.buyertag}"
     )
 
     # ------------------------------------------------------

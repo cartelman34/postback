@@ -27,6 +27,7 @@ TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 TELEGRAM_CHAT_GREEN = os.getenv("TELEGRAM_CHAT_GREEN")
 TELEGRAM_CHAT_BLUE = os.getenv("TELEGRAM_CHAT_BLUE")
 TELEGRAM_CHAT_PINK = os.getenv("TELEGRAM_CHAT_PINK")
+TELEGRAM_CHAT_WHITE = os.getenv("TELEGRAM_CHAT_WHITE")
 TELEGRAM_MONITOR_CHAT_ID = os.getenv(
     "TELEGRAM_MONITOR_CHAT_ID",
     "-4997489718",
@@ -43,6 +44,7 @@ required_config = {
     "TELEGRAM_CHAT_GREEN": TELEGRAM_CHAT_GREEN,
     "TELEGRAM_CHAT_BLUE": TELEGRAM_CHAT_BLUE,
     "TELEGRAM_CHAT_PINK": TELEGRAM_CHAT_PINK,
+    "TELEGRAM_CHAT_WHITE": TELEGRAM_CHAT_WHITE,
 }
 
 missing_config = [
@@ -64,6 +66,7 @@ TEAM_CHAT_IDS = {
     "green": TELEGRAM_CHAT_GREEN,
     "blue": TELEGRAM_CHAT_BLUE,
     "pink": TELEGRAM_CHAT_PINK,
+    "white": TELEGRAM_CHAT_WHITE,
 }
 
 
@@ -275,7 +278,7 @@ async def webhook(
             status_code=400,
             detail=(
                 f"Unknown team: {team}. "
-                f"Allowed values: green, blue, pink"
+                f"Allowed values: green, blue, pink, white"
             )
         )
 
@@ -290,8 +293,8 @@ async def webhook(
         f"📧 <b>Email:</b> {lead.email}\n"
         f"🔗 <b>SubID:</b> {lead.subid}\n"
         f"👤 <b>Buyer:</b> {lead.buyer}\n"
-        f"👥 <b>Team:</b> {team}"
-        f"👥 <b>teamleader:</b> {lead.teamleader}"
+        f"👥 <b>Team:</b> {team}\n"
+        f"👥 <b>teamleader:</b> {lead.teamleader}\n"
         f"👥 <b>buyertag:</b> {lead.buyertag}"
     )
 
